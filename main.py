@@ -250,6 +250,7 @@ class AmoMedicalPlugin(Star):
             note=str(health.get("note") or ""),
             illness=str(health.get("illness") or ""),
             treated=bool(health.get("treated")),
+            auto_treat_after=float(health.get("auto_treat_after") or 0),
             used_insurance=float(health.get("used_insurance") or 0),
         )
         history = data.get("history")
@@ -457,6 +458,8 @@ class AmoMedicalPlugin(Star):
 
     def _auto_roll(self) -> dict[str, Any]:
         """一天最多掷一次「今天会不会不舒服」。"""
+        if not self._bool("enable", True):
+            return {"ok": False, "skipped": "医疗总开关关闭"}
         if not self._bool("enable_sick_random", True):
             return {"ok": False, "skipped": "开关关着"}
         today = datetime.now().strftime("%Y-%m-%d")
@@ -488,6 +491,8 @@ class AmoMedicalPlugin(Star):
 
     def _progress_roll(self) -> dict[str, Any]:
         """拖着不治：过了病程 60% 还没看，就有机会进到相邻的下一档。"""
+        if not self._bool("enable", True):
+            return {"ok": False, "skipped": "医疗总开关关闭"}
         if not self._bool("worsen_enable", True):
             return {"ok": False, "skipped": "开关关着"}
         if self._health.treated or self._health.status in ("健康", "恢复中"):
@@ -626,6 +631,7 @@ class AmoMedicalPlugin(Star):
         self._health.note = nxt.note
         self._health.until = _now() + nxt.hours * 3600
         self._health.treated = False
+        self._health.auto_treat_after = 0.0
         self._save()
         logger.info("[amo_med] 病情加重：%s → %s" % (current.name, nxt.name))
         return {"ok": True, "name": nxt.name, "worsened": True}
@@ -833,6 +839,19 @@ class AmoMedicalPlugin(Star):
         ``auto=False``。两种入口的差别只有「要不要拦」：自动模式下尊重
         ``auto_treat`` / ``tough_it_out`` 两个配置，手动点了就一定去治。
         """
+        # 医疗总开关关闭时，随机发病、恶化和治疗都暂停。
+        if not self._bool("enable", True):
+            return {"ok": False, "skipped": True, "reason": "医疗总开关关闭"}
+        # 「先硬扛」不是每 30 分钟重新抽签：把下一次自动就医时间写进健康状态，
+        # 重启后仍然有效；手动治疗不受这个延迟影响。
+        if auto:
+            retry_at = float(getattr(self._health, "auto_treat_after", 0) or 0)
+            if retry_at > _now():
+                return {"ok": False, "skipped": True, "tough": True,
+                        "retry_at": retry_at, "reason": "先休息观察，稍后再评估是否就医"}
+            if retry_at:
+                self._health.auto_treat_after = 0.0
+                self._save()
         # 已经治好了就别再扣一次：病情结束后 illness 会被清空，
         # 这里再兜一层，防止后台循环和手动指令撞在一起重复扣款。
         if self._health.treated and self._health.status not in ("健康", "恢复中"):
@@ -857,8 +876,12 @@ class AmoMedicalPlugin(Star):
             illness = get_illness(info.get("illness") or "")
             balance = self._companion_balance()
             if illness is not None and will_tough_it_out(illness, balance, self_pay, self._rng):
+                wait_seconds = min(6 * 3600.0, max(3600.0, float(illness.hours) * 3600.0 * 0.25))
+                self._health.auto_treat_after = _now() + wait_seconds
+                self._save()
                 return {"ok": False, "skipped": True, "tough": True,
-                        "reason": "小病先扛一扛", "self_pay": self_pay}
+                        "retry_at": self._health.auto_treat_after,
+                        "reason": "小病先扛一扛，休息后再评估", "self_pay": self_pay}
         paid = True
         reason = ""
 
@@ -968,6 +991,7 @@ class AmoMedicalPlugin(Star):
         self._health.illness = ""
         self._health.note = "刚看完病，还在恢复"
         self._health.treated = True
+        self._health.auto_treat_after = 0.0
         self._health.until = _now() + recovery_hours * 3600
         self._health.used_insurance = round(
             self._health.used_insurance + float(info["reimbursed"]), 2
