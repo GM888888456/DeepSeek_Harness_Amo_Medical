@@ -77,6 +77,12 @@ input,select,textarea,.input{font-size:9px!important;padding:5px 7px!important;b
 .crumbs .crumb.current{color:#58d68b;background:#12271a}
 @media(max-width:650px){.module-nav .tab{font-size:7px!important;padding:4px 1px!important}.crumbs{min-height:16px}}
 </style>
+<style id="amo-v2-live-side">
+.side-live{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:5px;margin:7px 0}
+.side-kpi{min-width:0;padding:6px;background:#0b100c;border:1px solid #29382e;border-radius:3px}
+.side-kpi span{display:block;font-size:7px;color:#839187}
+.side-kpi b{display:block;margin-top:3px;font-size:11px;color:#58d68b;font-weight:600;overflow-wrap:anywhere;font-variant-numeric:tabular-nums}
+</style>
 </head>
 <body>
 <div class="wrap app">
@@ -91,7 +97,7 @@ input,select,textarea,.input{font-size:9px!important;padding:5px 7px!important;b
   <div id="stage"></div>
 </main>
 <aside class="side">
-  <section class="card side-card"><div class="section-head"><span class="mark">A</span><strong>医疗状态</strong></div><div class="section-body"><div class="side-title">医疗系统</div><div class="sub">医院经营、诊疗项目、疾病与药品数据</div><div class="side-rule"></div><div class="side-state"><span class="state-dot"></span><span>数据桥接由原插件接口维护</span></div></div></section>
+  <section class="card side-card"><div class="section-head"><span class="mark">A</span><strong>医疗状态</strong></div><div class="section-body"><div class="side-title">医疗系统</div><div class="sub">医院经营、诊疗项目、疾病与药品数据</div><div class="side-live"><div class="side-kpi"><span>科室</span><b id="sideDeptCount">—</b></div><div class="side-kpi"><span>检查项目</span><b id="sideExamCount">—</b></div><div class="side-kpi"><span>病房类型</span><b id="sideWardCount">—</b></div><div class="side-kpi"><span>当前身体状态</span><b id="sideHealthStatus">—</b></div></div><div class="side-rule"></div><div class="side-state"><span class="state-dot"></span><span>数据桥接由原插件接口维护</span></div></div></section>
   <section class="card side-card"><div class="section-head"><span class="mark">i</span><strong>操作说明</strong></div><div class="section-body"><div class="sub">诊疗与生理数据由终端及医院接口维护；本页面负责查询与业务操作。</div><div class="side-hint">页面导航支持逐级返回；业务卡片与操作按钮保持原有行为。</div></div></section>
 </aside></div>
 </div>
@@ -296,7 +302,13 @@ input,select,textarea,.input{font-size:9px!important;padding:5px 7px!important;b
     t.textContent = ("0" + d.getHours()).slice(-2) + ":" + ("0" + d.getMinutes()).slice(-2);
   }
   clock(); setInterval(clock, 20000);
-  async function boot() { await reload(); render(); }
+  async function boot() { await reload();
+    if (el("sideDeptCount")) el("sideDeptCount").textContent = String((I("departments") || []).length);
+    if (el("sideExamCount")) el("sideExamCount").textContent = String((I("exams") || []).length);
+    if (el("sideWardCount")) el("sideWardCount").textContent = String((I("wards") || []).length);
+    if (el("sideHealthStatus")) el("sideHealthStatus").textContent = String((STATUS && STATUS.health && STATUS.health.status) || "—");
+    render();
+  }
   wait(boot);
 })();
 </script>
