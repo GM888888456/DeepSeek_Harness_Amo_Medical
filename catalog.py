@@ -388,8 +388,31 @@ def next_stage(illness: Illness | None) -> Illness | None:
     return ILLNESSES.get(illness.worsen_to)
 
 
+try:
+    from .endocrine_data import DISEASE_ALIASES, DISEASES as ENDOCRINE_DISEASES
+except ImportError:
+    try:
+        from endocrine_data import DISEASE_ALIASES, DISEASES as ENDOCRINE_DISEASES
+    except Exception:
+        DISEASE_ALIASES = {}
+        ENDOCRINE_DISEASES = {}
+
+def get_canonical_disease_slug(key: str) -> str:
+    clean = str(key or "").strip()
+    return DISEASE_ALIASES.get(clean, clean)
+
 def get_illness(key: str) -> Illness | None:
+    canonical = get_canonical_disease_slug(key)
+    # 优先查原 catalog，若入参是别名或 dsh-* 前缀则尝试还原
+    if canonical in ILLNESSES:
+        return ILLNESSES[canonical]
+    # 若以 dsh- 开头，去掉前缀查原有 catalog
+    if canonical.startswith("dsh-"):
+        base_slug = canonical[4:].replace("-", "_")
+        if base_slug in ILLNESSES:
+            return ILLNESSES[base_slug]
     return ILLNESSES.get(str(key or ""))
+
 
 
 def insurance_split(total: float, admission: bool) -> dict[str, Any]:

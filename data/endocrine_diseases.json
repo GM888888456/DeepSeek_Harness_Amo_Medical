@@ -1,0 +1,220 @@
+{
+  "dsh-hyperthyroid": {
+    "name": "甲状腺功能亢进",
+    "aliases": [
+      "hyperthyroid",
+      "甲亢"
+    ],
+    "base_severity": 45.0,
+    "hormone_effects": {
+      "t4": 35.0,
+      "cortisol": 15.0,
+      "epinephrine": 12.0,
+      "melatonin": -15.0
+    },
+    "expression_hint": {
+      "energy": 0.2,
+      "irritability": 0.3,
+      "patience": -0.2
+    },
+    "symptoms": [
+      "心慌",
+      "手抖",
+      "怕热易怒",
+      "失眠消瘦"
+    ],
+    "description": "甲状腺激素合成过多，高代谢综合征及交感神经兴奋"
+  },
+  "dsh-hypothyroid": {
+    "name": "甲状腺功能减退",
+    "aliases": [
+      "hypothyroid",
+      "甲减"
+    ],
+    "base_severity": 40.0,
+    "hormone_effects": {
+      "t4": -30.0,
+      "leptin": 15.0,
+      "melatonin": 10.0
+    },
+    "expression_hint": {
+      "energy": -0.3,
+      "verbosity": -0.2,
+      "patience": 0.1
+    },
+    "symptoms": [
+      "嗜睡乏力",
+      "畏寒水肿",
+      "反应迟钝",
+      "记忆力减退"
+    ],
+    "description": "甲状腺激素分泌不足，基础代谢率严重下降"
+  },
+  "dsh-insomnia": {
+    "name": "神经性失眠",
+    "aliases": [
+      "insomnia",
+      "失眠"
+    ],
+    "base_severity": 35.0,
+    "hormone_effects": {
+      "melatonin": -35.0,
+      "cortisol": 20.0,
+      "epinephrine": 10.0
+    },
+    "expression_hint": {
+      "energy": -0.25,
+      "patience": -0.2,
+      "irritability": 0.15
+    },
+    "symptoms": [
+      "入睡困难",
+      "多梦易醒",
+      "晨起头昏脑胀"
+    ],
+    "description": "昼夜节律紊乱或高压力刺激，皮质醇抑制褪黑素分泌"
+  },
+  "dsh-migraine": {
+    "name": "偏头痛",
+    "aliases": [
+      "migraine",
+      "血管神经性头痛"
+    ],
+    "base_severity": 50.0,
+    "hormone_effects": {
+      "cortisol": 25.0,
+      "epinephrine": 15.0,
+      "estradiol": -10.0
+    },
+    "expression_hint": {
+      "energy": -0.35,
+      "verbosity": -0.3,
+      "patience": -0.25
+    },
+    "symptoms": [
+      "搏动性头痛",
+      "畏光畏声",
+      "恶心欲呕"
+    ],
+    "description": "神经血管源性搏动疼痛，受激素波动与应激双重影响"
+  },
+  "dsh-adrenal-fatigue": {
+    "name": "肾上腺皮质疲劳",
+    "aliases": [
+      "adrenal_fatigue",
+      "慢性应激耗竭"
+    ],
+    "base_severity": 45.0,
+    "hormone_effects": {
+      "cortisol": -25.0,
+      "acth": 20.0,
+      "crh": 15.0,
+      "t4": -10.0
+    },
+    "expression_hint": {
+      "energy": -0.4,
+      "patience": -0.1,
+      "verbosity": -0.2
+    },
+    "symptoms": [
+      "早晨起不来",
+      "重度慢性疲劳",
+      "抗压能力极度低下"
+    ],
+    "description": "长期持续超负荷应激后肾上腺皮质储备耗竭"
+  },
+  "dsh-hypoglycemia": {
+    "name": "功能性低血糖",
+    "aliases": [
+      "hypoglycemia",
+      "低血糖"
+    ],
+    "base_severity": 30.0,
+    "hormone_effects": {
+      "insulin": -20.0,
+      "epinephrine": 25.0,
+      "cortisol": 15.0,
+      "leptin": -25.0
+    },
+    "expression_hint": {
+      "energy": -0.2,
+      "irritability": 0.25,
+      "patience": -0.2
+    },
+    "symptoms": [
+      "心慌手软",
+      "冷汗直冒",
+      "饥饿难耐",
+      "注意力涣散"
+    ],
+    "description": "能量供给突降，升糖激素紧急动员伴随自主神经兴奋"
+  },
+  "dsh-gout": {
+    "name": "痛风性关节炎",
+    "aliases": [
+      "gout",
+      "痛风"
+    ],
+    "base_severity": 55.0,
+    "hormone_effects": {
+      "cortisol": 20.0,
+      "epinephrine": 10.0
+    },
+    "expression_hint": {
+      "energy": -0.2,
+      "patience": -0.3
+    },
+    "symptoms": [
+      "关节红肿热痛",
+      "刀割样刺痛",
+      "活动受限"
+    ],
+    "description": "尿酸盐结晶沉着所致急性无菌性炎性反应"
+  },
+  "dsh-kidney-stone": {
+    "name": "肾结石痉挛",
+    "aliases": [
+      "kidney_stone",
+      "肾绞痛"
+    ],
+    "base_severity": 65.0,
+    "hormone_effects": {
+      "cortisol": 35.0,
+      "epinephrine": 30.0,
+      "adh": 20.0
+    },
+    "expression_hint": {
+      "energy": -0.45,
+      "verbosity": -0.4,
+      "patience": -0.3
+    },
+    "symptoms": [
+      "剧烈腰腹部绞痛",
+      "辗转反侧",
+      "出冷汗",
+      "血尿"
+    ],
+    "description": "结石移动引发输尿管剧烈痉挛性剧痛"
+  },
+  "dsh-tinnitus": {
+    "name": "神经性耳鸣",
+    "aliases": [
+      "tinnitus",
+      "耳鸣"
+    ],
+    "base_severity": 25.0,
+    "hormone_effects": {
+      "cortisol": 12.0,
+      "epinephrine": 8.0
+    },
+    "expression_hint": {
+      "patience": -0.15,
+      "irritability": 0.1
+    },
+    "symptoms": [
+      "双耳持续蝉鸣或电流声",
+      "烦躁无法静心"
+    ],
+    "description": "内耳听觉神经受应激或微循环影响产生异常放电"
+  }
+}

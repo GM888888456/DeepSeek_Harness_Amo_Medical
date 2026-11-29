@@ -1,0 +1,115 @@
+{
+  "coffee": {
+    "name": "咖啡/高浓度咖啡因",
+    "effects": {
+      "epinephrine": 18.0,
+      "cortisol": 12.0,
+      "melatonin": -20.0
+    },
+    "duration_hours": 4.0,
+    "description": "中枢神经兴奋，暂时提神抗疲劳"
+  },
+  "tea": {
+    "name": "淡茶/茶多酚",
+    "effects": {
+      "epinephrine": 8.0,
+      "cortisol": -5.0
+    },
+    "duration_hours": 3.0,
+    "description": "温和提神与抗氧化放松"
+  },
+  "melatonin": {
+    "name": "褪黑素胶囊",
+    "effects": {
+      "melatonin": 45.0,
+      "cortisol": -15.0,
+      "epinephrine": -10.0
+    },
+    "duration_hours": 6.0,
+    "description": "诱导困意，辅助调节昼夜节律"
+  },
+  "ibuprofen": {
+    "name": "布洛芬缓释胶囊",
+    "effects": {
+      "cortisol": -12.0,
+      "epinephrine": -8.0
+    },
+    "pain_relief": 4.0,
+    "duration_hours": 8.0,
+    "description": "前列腺素合成抑制剂，解热镇痛"
+  },
+  "levothyroxine": {
+    "name": "左甲状腺素钠片(优甲乐)",
+    "effects": {
+      "t4": 25.0
+    },
+    "duration_hours": 24.0,
+    "description": "外源性甲状腺素补充"
+  },
+  "metformin": {
+    "name": "二甲双胍片",
+    "effects": {
+      "insulin": -15.0,
+      "leptin": 10.0
+    },
+    "duration_hours": 12.0,
+    "description": "改善外周胰岛素抵抗"
+  },
+  "glucose": {
+    "name": "口服葡萄糖冲剂",
+    "effects": {
+      "insulin": 30.0,
+      "epinephrine": -20.0,
+      "leptin": 15.0
+    },
+    "duration_hours": 2.0,
+    "description": "迅速升糖，缓解低血糖急性神经症状"
+  },
+  "ORS": {
+    "name": "口服补液盐(ORS)",
+    "effects": {
+      "adh": -15.0
+    },
+    "duration_hours": 6.0,
+    "description": "补充水与电解质，纠正脱水"
+  },
+  "propranolol": {
+    "name": "普萘洛尔(心得安)",
+    "effects": {
+      "epinephrine": -25.0,
+      "cortisol": -10.0
+    },
+    "duration_hours": 6.0,
+    "description": "β受体阻滞剂，减慢心率抑制交感过度亢奋"
+  },
+  "pill": {
+    "name": "复方短效避孕药",
+    "effects": {
+      "estradiol": 20.0,
+      "progesterone": 20.0
+    },
+    "duration_hours": 24.0,
+    "description": "外源性雌孕激素周期平稳调节"
+  },
+  "prednisone": {
+    "name": "醋酸泼尼松片",
+    "effects": {
+      "cortisol": 40.0,
+      "crh": -25.0,
+      "acth": -25.0
+    },
+    "duration_hours": 18.0,
+    "description": "强效抗炎与糖皮质激素模拟"
+  },
+  "beer": {
+    "name": "啤酒/微量酒精",
+    "effects": {
+      "cortisol": 10.0,
+      "adh": -20.0,
+      "melatonin": 10.0,
+      "epinephrine": -5.0
+    },
+    "duration_hours": 3.0,
+    "description": "中枢先兴奋后抑制，利尿脱水"
+  }
+}

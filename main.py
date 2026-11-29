@@ -51,6 +51,14 @@ except ImportError:
     from chain import Chain  # type: ignore
 
 try:
+    from .endocrine_engine import EndocrineEngine, EndocrineState
+except ImportError:
+    try:
+        from endocrine_engine import EndocrineEngine, EndocrineState
+    except Exception:
+        EndocrineEngine = EndocrineState = None
+
+try:
     from .catalog import (
         HealthState,
         get_illness,
@@ -71,6 +79,14 @@ try:
     from .link import probe as _link_probe
 except Exception:  # pragma: no cover
     from link import probe as _link_probe  # type: ignore
+
+try:
+    from .endocrine_engine import EndocrineEngine, EndocrineState
+except ImportError:
+    try:
+        from endocrine_engine import EndocrineEngine, EndocrineState
+    except Exception:
+        EndocrineEngine = EndocrineState = None
 
 try:
     from .catalog import (MEDICINES, MODE_LABELS, environment_factors,
@@ -140,6 +156,15 @@ class AmoMedicalPlugin(Star):
         self._rng = random.Random()
         self._last_roll = ""
         self._load()
+        # 初始化纯 Python 内分泌引擎
+        self._endocrine = None
+        if EndocrineEngine is not None:
+            try:
+                self._endocrine = EndocrineEngine(self._load_endocrine())
+                self._endocrine.tick(period_info=self.period_info())
+            except Exception as exc:
+                logger.warning("[amo_med] 内分泌引擎初始化降级: %s" % exc)
+                self._endocrine = EndocrineEngine()
         # 后台：一天掷一次「今天会不会不舒服」，以及「拖着不治会不会变重」
         try:
             self._auto_task = asyncio.create_task(self._auto_loop())
@@ -232,6 +257,82 @@ class AmoMedicalPlugin(Star):
         self._period_start = str(data.get("period_start") or "")
         self._hospital_visit_id = str(data.get("hospital_visit_id") or "")
 
+    def _endocrine_path(self) -> str:
+        return os.path.join(self._data_dir(), "endocrine.json")
+
+    def _load_endocrine(self) -> Any:
+        try:
+            with open(self._endocrine_path(), encoding="utf-8") as fh:
+                data = json.load(fh)
+            if isinstance(data, dict) and EndocrineState is not None:
+                return EndocrineState.from_dict(data)
+        except Exception:
+            pass
+        return EndocrineState() if EndocrineState is not None else None
+
+    def _save_endocrine(self) -> None:
+        if self._endocrine is None:
+            return
+        try:
+            payload = self._endocrine.state.as_dict()
+            tmp = self._endocrine_path() + ".tmp"
+            with open(tmp, "w", encoding="utf-8") as fh:
+                json.dump(payload, fh, ensure_ascii=False, indent=2)
+            os.replace(tmp, self._endocrine_path())
+        except Exception as exc:
+            logger.warning("[amo_med] 内分泌状态写入失败: %s" % exc)
+
+    def endocrine_snapshot(self) -> dict:
+        """内分泌快照：tick 更新后返回当前状态。"""
+        if self._endocrine is None:
+            return {}
+        try:
+            self._endocrine.tick(period_info=self.period_info())
+            return self._endocrine.state.as_dict()
+        except Exception as exc:
+            logger.warning("[amo_med] endocrine_snapshot 异常: %s" % exc)
+            return {}
+
+    def physiology_snapshot(self) -> dict:
+        """五仓库统一身体事实出口 (Medical -> Terminal)。"""
+        p_info = self.period_info()
+        h_info = self._health.as_dict() if hasattr(self._health, "as_dict") else {}
+        if self._endocrine is None:
+            return {
+                "health": self._health.status,
+                "period": {"day": p_info.get("day", 0), "phase": p_info.get("phase", "非生理期"), "pain": p_info.get("pain", 0)},
+                "hormones": {},
+                "active_diseases": [],
+                "symptoms": [],
+                "energy": 50.0,
+                "fatigue": 30.0,
+                "stress": 30.0,
+                "hunger_drive": 50.0,
+                "active_drugs": [],
+            }
+        try:
+            self._endocrine.tick(period_info=p_info)
+            # 若有当前疾病，同步到 endocrine
+            curr_ill = getattr(self._health, "illness", "")
+            if curr_ill and not self._health.treated:
+                # 默认设中等活跃度
+                self._endocrine.set_disease_severity(curr_ill, 50.0)
+            return self._endocrine.physiology_snapshot(period_info=p_info, health_state=h_info)
+        except Exception as exc:
+            logger.warning("[amo_med] physiology_snapshot 计算降级: %s" % exc)
+            return {
+                "health": self._health.status,
+                "period": {"day": p_info.get("day", 0), "phase": p_info.get("phase", "非生理期"), "pain": p_info.get("pain", 0)},
+                "hormones": {},
+                "active_diseases": [],
+                "symptoms": [],
+                "energy": 50.0,
+                "fatigue": 30.0,
+                "stress": 30.0,
+                "hunger_drive": 50.0,
+                "active_drugs": [],
+            }
+
     def _save(self) -> None:
         payload = {"health": self._health.as_dict(), "history": self._history[-200:],
                    "last_roll": self._last_roll,
@@ -244,6 +345,7 @@ class AmoMedicalPlugin(Star):
             os.replace(tmp, self._state_path())
         except Exception as exc:
             logger.warning("[amo_med] 状态写入失败: %s" % exc)
+        self._save_endocrine()
 
     # ------------------------------------------------------------------
     # 病情
@@ -946,6 +1048,7 @@ class AmoMedicalPlugin(Star):
             ("/fall", self.api_fall, ["POST"]),
             ("/medicines", self.api_medicines, ["GET"]),
             ("/period", self.api_period, ["GET", "POST"]),
+            ("/endocrine", self.api_endocrine, ["GET", "POST"]),
         ]
         for path, handler, methods in routes:
             try:
@@ -1125,6 +1228,56 @@ class AmoMedicalPlugin(Star):
             _config_watch.reload_if_changed(self.config, logger)
         except Exception as exc:
             logger.debug("[config] 同步配置文件失败: %s" % exc)
+
+    async def api_endocrine(self, request=None):
+        """内分泌与生理快照面板接口。支持定性分档展示（偏低/正常/偏高/明显偏高）与交互干预。"""
+        if request is not None and getattr(request, "method", "").upper() == "POST":
+            body = await self._json_body(request)
+            action = body.get("action")
+            if action == "drug":
+                drug_id = str(body.get("drug", "")).strip()
+                if self._endocrine and self._endocrine.apply_drug(drug_id):
+                    self._save_endocrine()
+                    return self._json({"code": 0, "message": f"已服用/使用: {drug_id}"})
+                return self._json({"code": 400, "message": "未知药物或引擎未就绪"})
+            elif action == "pulse":
+                hid = str(body.get("hormone", "")).strip()
+                delta = float(body.get("delta", 0.0))
+                if self._endocrine:
+                    self._endocrine.push_pulse(hid, delta)
+                    self._save_endocrine()
+                    return self._json({"code": 0, "message": f"已向 {hid} 注入脉冲 {delta}"})
+            elif action == "disease":
+                slug = str(body.get("slug", "")).strip()
+                severity = float(body.get("severity", 0.0))
+                if self._endocrine:
+                    self._endocrine.set_disease_severity(slug, severity)
+                    self._save_endocrine()
+                    return self._json({"code": 0, "message": f"已更新疾病 {slug} 严重度: {severity}"})
+    
+        # GET: 返回分档拟人化的生理快照
+        snap = self.physiology_snapshot()
+        hormones = snap.get("hormones") or {}
+        bands = {}
+        for hid, val in hormones.items():
+            if val < 20.0:
+                band = "偏低"
+            elif val <= 55.0:
+                band = "正常"
+            elif val <= 75.0:
+                band = "偏高"
+            else:
+                band = "明显偏高"
+            bands[hid] = {"val": val, "band": band}
+    
+        data = {
+            "physiology": snap,
+            "bands": bands,
+            "active_diseases": snap.get("active_diseases", []),
+            "symptoms": snap.get("symptoms", []),
+            "summary": self._endocrine.physiology_snapshot(self.period_info()) if self._endocrine else {}
+        }
+        return self._json({"code": 0, "data": data})
 
     async def api_health(self):
         """我自己连没连上终端/记忆库。面板顶部那一行就看这个。"""
