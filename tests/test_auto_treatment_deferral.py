@@ -39,7 +39,13 @@ def test_manual_treatment_is_not_blocked_by_auto_deferral():
     source = ast.unparse(treat)
     assert "if auto:" in source
     assert "auto_treat_after" in source
-    assert "手动治疗不受这个延迟影响" in source
+    guarded = [
+        node for node in ast.walk(treat)
+        if isinstance(node, ast.If)
+        and isinstance(node.test, ast.Name)
+        and node.test.id == "auto"
+    ]
+    assert any("auto_treat_after" in ast.unparse(node) for node in guarded)
 
 
 def test_auto_roll_and_progression_respect_master_enable_switch():
