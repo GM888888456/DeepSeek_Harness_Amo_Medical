@@ -457,7 +457,7 @@ class AmoMedicalPlugin(Star):
         if self.status().get("sick"):
             return {"ok": False, "skipped": "已经在病着"}
 
-        base = max(0.0, min(0.5, self._float("sick_prob", 0.02)))
+        base = max(0.0, min(0.5, self._float("sick_prob", 0.05)))
         ctx = self.context()
         env = environment_factors(
             season=ctx.get("season", ""), weather=ctx.get("weather", ""),
