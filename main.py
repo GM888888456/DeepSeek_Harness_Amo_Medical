@@ -364,7 +364,17 @@ class AmoMedicalPlugin(Star):
                 self._auto_roll()
                 self._progress_roll()
                 self._emit_period_event()
+                # 先发病情事件，再执行自动治疗：即使本轮治好，也不能吞掉「生病」事件。
                 self._emit_health_event()
+                info = self.status() or {}
+                if info.get("sick") and self._bool("auto_treat", True):
+                    try:
+                        await asyncio.wait_for(self.treat(auto=True), timeout=120)
+                    except asyncio.TimeoutError:
+                        logger.warning("[amo_med] 自动就医超时，本轮保留病情等待下次检查")
+                    except Exception as exc:
+                        logger.warning("[amo_med] 自动就医失败：%s", exc)
+                    self._emit_health_event()
             except asyncio.CancelledError:
                 return
             except Exception as exc:
