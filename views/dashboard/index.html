@@ -195,6 +195,25 @@ input,select,textarea,.input{font-size:9px!important;padding:5px 7px!important;b
 
   var V = {};
 
+  function searchable(c, items, placeholder, build) {
+    var input = document.createElement("input");
+    input.type = "search"; input.className = "input"; input.placeholder = placeholder;
+    input.setAttribute("aria-label", placeholder); input.style.margin = "8px 0";
+    var list = h("div");
+    (items || []).forEach(function (item) { list.appendChild(build(item)); });
+    var empty = h("div", "sub", "没有匹配的项目"); empty.hidden = true; list.appendChild(empty);
+    input.addEventListener("input", function () {
+      var q = input.value.trim().toLocaleLowerCase(), count = 0;
+      Array.prototype.forEach.call(list.children, function (node) {
+        if (node === empty) return;
+        var show = !q || node.textContent.toLocaleLowerCase().indexOf(q) >= 0;
+        node.hidden = !show; if (show) count++;
+      });
+      empty.hidden = count !== 0;
+    });
+    c.appendChild(input); c.appendChild(list);
+  }
+
   V.home = function (wrap) {
     var g = I("group");
     var c = card("医院总览", (DATA && DATA.hospital && DATA.hospital.level) || "");
@@ -227,10 +246,11 @@ input,select,textarea,.input{font-size:9px!important;padding:5px 7px!important;b
   };
 
   V.depts = function (wrap) {
-    var c = card("科室", I("departments").length + " 个");
-    I("departments").forEach(function (d) {
-      c.appendChild(pick(d.name, d.head + " · 专家号 " + d.price + " 元", {
-        onClick: function () { push("dept", { d: d }, d.name); render(); } }));
+    var rows = I("departments");
+    var c = card("科室", rows.length + " 个");
+    searchable(c, rows, "搜索科室名称、主任或专长", function (d) {
+      return pick(d.name, d.head + " · 专家号 " + d.price + " 元", {
+        onClick: function () { push("dept", { d: d }, d.name); render(); } });
     });
     foot(c, "", [{ text: "返回", onClick: back }]);
     wrap.appendChild(c);
@@ -257,10 +277,11 @@ input,select,textarea,.input{font-size:9px!important;padding:5px 7px!important;b
   };
 
   V.exams = function (wrap) {
-    var c = card("检查项目", I("exams").length + " 项");
-    I("exams").forEach(function (x) {
-      c.appendChild(pick(x.name, x.price + " 元", {
-        onClick: function () { tipBox(x.name + "：" + x.note); } }));
+    var rows = I("exams");
+    var c = card("检查项目", rows.length + " 项");
+    searchable(c, rows, "搜索检查名称或说明", function (x) {
+      return pick(x.name, x.price + " 元", {
+        onClick: function () { tipBox(x.name + "：" + x.note); } });
     });
     foot(c, "", [{ text: "返回", onClick: back }]);
     wrap.appendChild(c);
