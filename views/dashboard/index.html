@@ -93,9 +93,9 @@ input,select,textarea,.input{font-size:9px!important;padding:5px 7px!important;b
   </header>
   <nav class="tabs module-nav" id="module-nav" aria-label="模块导航"></nav>
   <nav class="crumbs" id="flow" aria-label="当前位置"></nav>
-  <div class="sub" id="tip" style="color:var(--pink2)"></div>
+  <div class="sub" id="tip" style="color:var(--pink2)" role="status" aria-live="polite"></div>
   <div class="layout"><main class="main">
-  <div id="stage"></div>
+  <div id="stage" aria-live="polite"></div>
 </main>
 <aside class="side">
   <section class="card side-card"><div class="section-head"><span class="mark">医</span><strong>医疗状态</strong></div><div class="section-body"><div class="side-title">医疗系统</div><div class="sub">医院经营、诊疗项目、疾病与药品数据</div><div class="side-live"><div class="side-kpi"><span>科室</span><b id="sideDeptCount">—</b></div><div class="side-kpi"><span>检查项目</span><b id="sideExamCount">—</b></div><div class="side-kpi"><span>病房类型</span><b id="sideWardCount">—</b></div><div class="side-kpi"><span>当前身体状态</span><b id="sideHealthStatus">—</b></div></div><div class="side-rule"></div><div class="side-state"><span class="state-dot"></span><span>数据桥接由原插件接口维护</span></div></div></section>
