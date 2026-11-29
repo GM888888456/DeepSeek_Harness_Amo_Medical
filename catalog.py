@@ -270,6 +270,8 @@ class HealthState:
     note: str = ""
     illness: str = ""
     treated: bool = False
+    #: 自动就医因「先硬扛」而延后的时间戳；跨重启保留，避免每 30 分钟重新抽签
+    auto_treat_after: float = 0.0
     #: 本年度医保已用额度
     used_insurance: float = 0.0
 
@@ -277,7 +279,8 @@ class HealthState:
         return {
             "status": self.status, "since": self.since, "until": self.until,
             "note": self.note, "illness": self.illness,
-            "treated": self.treated, "used_insurance": self.used_insurance,
+            "treated": self.treated, "auto_treat_after": self.auto_treat_after,
+            "used_insurance": self.used_insurance,
         }
 
 
