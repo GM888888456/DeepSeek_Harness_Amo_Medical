@@ -197,6 +197,21 @@ class AmoMedicalPlugin(Star):
             return value
         return str(value).strip().lower() in ("1", "true", "yes", "on")
 
+    def _clock_now(self):
+        """和终端同一个时钟：容器是 UTC，直接 datetime.now() 会差 8 小时。
+
+        终端有完整时区配置（`timezone`，默认 Asia/Shanghai），这边直接问它；
+        问不到（单测/独立加载）才退回服务器本地时间。
+        """
+        try:
+            companion = self._companion()
+            getter = getattr(companion, "_clock_now", None)
+            if callable(getter):
+                return getter()
+        except Exception:
+            pass
+        return datetime.now()
+
     def _int(self, key: str, default: int) -> int:
         try:
             return int(float(self._cfg(key, default)))
@@ -383,7 +398,7 @@ class AmoMedicalPlugin(Star):
         if not callable(emitter):
             return
         info = self.status() or {}
-        today = datetime.now().strftime("%Y-%m-%d")
+        today = self._clock_now().strftime("%Y-%m-%d")
         marks = self._state.get("health_events")
         if not isinstance(marks, dict):
             marks = {}
@@ -420,7 +435,7 @@ class AmoMedicalPlugin(Star):
             return
         if not day or not bleed:
             return
-        today = datetime.now().strftime("%Y-%m-%d")
+        today = self._clock_now().strftime("%Y-%m-%d")
         marks = self._state.get("period_events")
         if not isinstance(marks, dict):
             marks = {}
@@ -453,7 +468,7 @@ class AmoMedicalPlugin(Star):
         """一天最多掷一次「今天会不会不舒服」。"""
         if not self._bool("enable_sick_random", True):
             return {"ok": False, "skipped": "开关关着"}
-        today = datetime.now().strftime("%Y-%m-%d")
+        today = self._clock_now().strftime("%Y-%m-%d")
         if self._last_roll == today:
             return {"ok": False, "skipped": "今天已经掷过"}
         if self.status().get("sick"):
@@ -525,7 +540,7 @@ class AmoMedicalPlugin(Star):
         天气/心情向终端要，饱食度向记忆库要；要不到的留空，不影响发病判定。
         """
         ctx: dict[str, Any] = {
-            "season": season_of_month(datetime.now().month), "weather": "",
+            "season": season_of_month(self._clock_now().month), "weather": "",
             "temp": None, "satiety": None, "hydration": None,
             "tired": None, "stress": None, "period_phase": "",
         }

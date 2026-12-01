@@ -229,5 +229,48 @@ class QuoteReadOnlyTest(unittest.TestCase):
         self.assertFalse(params["persist"].default)
 
 
+class ClockTest(unittest.TestCase):
+    """容器是 UTC，医疗的日期必须跟终端走（北京时间）。"""
+
+    def setUp(self):
+        import tempfile
+        self.tmp = tempfile.TemporaryDirectory()
+        self.plugin = make_plugin(self.tmp.name)
+
+    def tearDown(self):
+        self.tmp.cleanup()
+
+    def test_uses_terminal_clock_when_available(self):
+        from datetime import datetime as _dt
+        sentinel = _dt(2026, 12, 3, 1, 30)
+
+        class Terminal:
+            def _clock_now(self):
+                return sentinel
+
+        self.plugin._companion = lambda: Terminal()
+        self.assertEqual(self.plugin._clock_now(), sentinel)
+
+    def test_falls_back_when_terminal_missing(self):
+        self.plugin._companion = lambda: None
+        self.assertIsNotNone(self.plugin._clock_now())
+
+    def test_daily_roll_uses_plugin_clock(self):
+        from datetime import datetime as _dt
+        self.plugin._clock_now = lambda: _dt(2026, 12, 3, 1, 30)   # 北京凌晨
+        self.plugin.config = {"sick_prob": 1.0}
+        self.plugin.fall_sick = lambda key="": {"ok": True, "illness": "cold"}
+        self.plugin._auto_roll()
+        self.assertEqual(self.plugin._last_roll, "2026-12-03")
+
+    def test_no_naive_datetime_left_in_main(self):
+        src = open(os.path.join(ROOT, "main.py"), encoding="utf-8").read()
+        skip = ('"""', chr(39) * 3, "#")
+        code = [line for line in src.splitlines()
+                if not line.strip().startswith(skip)]
+        hits = sum(line.count("datetime.now()") for line in code)
+        self.assertEqual(hits, 1, "只允许 _clock_now() 里的兜底那一处")
+
+
 if __name__ == "__main__":
     unittest.main()
