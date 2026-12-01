@@ -155,6 +155,10 @@ class AmoMedicalPlugin(Star):
         self._history: list[dict[str, Any]] = []
         self._rng = random.Random()
         self._last_roll = ""
+        # M002：事件标记（今天发没发过 sick/treated/period）之前根本没这个属性，
+        # _emit_* 一碰就是 AttributeError，被自动循环的 except 吞掉——医疗事件
+        # 一条都没出去过。这里先建好，_load 再从 health.json 里认回来。
+        self._state: dict[str, Any] = {}
         self._load()
         # 初始化纯 Python 内分泌引擎
         self._endocrine = None
@@ -256,6 +260,7 @@ class AmoMedicalPlugin(Star):
         self._history = list(history) if isinstance(history, list) else []
         self._period_start = str(data.get("period_start") or "")
         self._hospital_visit_id = str(data.get("hospital_visit_id") or "")
+        self._state = data.get("state") if isinstance(data.get("state"), dict) else {}
 
     def _endocrine_path(self) -> str:
         return os.path.join(self._data_dir(), "endocrine.json")
@@ -336,6 +341,7 @@ class AmoMedicalPlugin(Star):
     def _save(self) -> None:
         payload = {"health": self._health.as_dict(), "history": self._history[-200:],
                    "last_roll": self._last_roll,
+                   "state": dict(getattr(self, "_state", {}) or {}),
                    "period_start": str(getattr(self, "_period_start", "") or ""),
                    "hospital_visit_id": str(getattr(self, "_hospital_visit_id", "") or "")}
         try:
@@ -438,6 +444,11 @@ class AmoMedicalPlugin(Star):
             self._save()
             logger.info("[amo_med] 已向终端发事件：生理期（第 %d 天，痛经 %.0f 级）", day, pain)
 
+    def _mark_rolled(self, today: str) -> None:
+        """今天这枚骰子掷完了：**成功之后**才记，出错了下一轮还能重来（M013）。"""
+        self._last_roll = today
+        self._save()
+
     def _auto_roll(self) -> dict[str, Any]:
         """一天最多掷一次「今天会不会不舒服」。"""
         if not self._bool("enable_sick_random", True):
@@ -445,13 +456,12 @@ class AmoMedicalPlugin(Star):
         today = datetime.now().strftime("%Y-%m-%d")
         if self._last_roll == today:
             return {"ok": False, "skipped": "今天已经掷过"}
-        self._last_roll = today
-        self._save()
         if self.status().get("sick"):
+            self._mark_rolled(today)          # 已经病着：今天没什么可掷的
             return {"ok": False, "skipped": "已经在病着"}
 
         base = max(0.0, min(0.5, self._float("sick_prob", 0.02)))
-        ctx = self.context()
+        ctx = self.environment()
         env = environment_factors(
             season=ctx.get("season", ""), weather=ctx.get("weather", ""),
             temp=ctx.get("temp"), satiety=ctx.get("satiety"),
@@ -466,8 +476,12 @@ class AmoMedicalPlugin(Star):
         chance *= 1.0 + 0.3 * bool(env.get("period"))
         chance = max(0.0, min(0.6, chance))
         if self._rng.random() >= chance:
+            self._mark_rolled(today)          # 掷过了、没事，今天不再掷
             return {"ok": False, "skipped": "今天没事", "chance": round(chance, 3)}
-        return self.fall_sick()
+        result = self.fall_sick()
+        if result.get("ok"):
+            self._mark_rolled(today)          # 真的病倒了才算今天掷过
+        return result
 
     def _progress_roll(self) -> dict[str, Any]:
         """拖着不治：过了病程 60% 还没看，就有机会进到相邻的下一档。"""
@@ -503,7 +517,9 @@ class AmoMedicalPlugin(Star):
             "sick": self._health.status in SICK_STATUSES,
         }
 
-    def context(self) -> dict[str, Any]:
+    def environment(self) -> dict[str, Any]:
+        # 注意：不能叫 context()——__init__ 里 self.context 是 AstrBot 的 Context，
+        # 实例属性会把同名方法整个盖住，self.context() 直接 TypeError（M017）。
         """今天的环境：季节、天气、温度、吃饱没、累不累、是不是经期。
 
         天气/心情向终端要，饱食度向记忆库要；要不到的留空，不影响发病判定。
@@ -561,7 +577,7 @@ class AmoMedicalPlugin(Star):
         """
         illness = get_illness(key) if key else None
         if illness is None and not key:
-            ctx = self.context()
+            ctx = self.environment()
             env = environment_factors(
                 season=ctx.get("season", ""), weather=ctx.get("weather", ""),
                 temp=ctx.get("temp"), satiety=ctx.get("satiety"),
@@ -657,8 +673,11 @@ class AmoMedicalPlugin(Star):
             logger.debug("[amo_med] 医院数据层加载失败: %s" % exc)
             return None
 
-    def quote(self) -> dict[str, Any]:
+    def quote(self, persist: bool = False) -> dict[str, Any]:
         """报个价：先去哪科、挂什么号、开什么检查，医保报多少、自己要掏多少。
+
+        ``persist=False``（默认）是纯报价：面板打开几次都不会在医院留下记录；
+        只有真要治病的那条路（``treat()``）才 ``persist=True`` 去挂号（M016）。
 
         2026-11-25（用户口径）：医疗改成医院——挂号 + 诊疗 + 检查 + 药，
         按职工医保结算；钱还是请终端扣，扣不到不治。
@@ -704,7 +723,7 @@ class AmoMedicalPlugin(Star):
         clinic = {"普通": 15.0, "专家": 30.0, "特需": 80.0}.get(tier, 30.0)
         bill = hosp.visit(current.key, tier, exams, medicine=medicine, clinic_fee=clinic)
         live = self._hospital_live()
-        if live and not getattr(self, "_hospital_visit_id", ""):
+        if persist and live and not getattr(self, "_hospital_visit_id", ""):
             try:
                 reg = live.checkin(self._data_dir(), "阿墨", current.key, tier)
                 if reg.get("ok"):
@@ -821,7 +840,7 @@ class AmoMedicalPlugin(Star):
         if self._health.treated and self._health.status not in ("健康", "恢复中"):
             return {"ok": True, "repeated": True, "name": self._health.status,
                     "reason": "已经治过了"}
-        info = self.quote()
+        info = self.quote(persist=True)
         if not info.get("ok"):
             return {"ok": False, "reason": info.get("reason") or "现在没病"}
         if auto and not self._bool("auto_treat", True):
@@ -844,6 +863,7 @@ class AmoMedicalPlugin(Star):
                         "reason": "小病先扛一扛", "self_pay": self_pay}
         paid = True
         reason = ""
+        channel_ok = True      # 扣款通道本身是否正常（故障 ≠ 没钱，M015）
 
         if self_pay > 0:
             companion = self._companion()
@@ -851,6 +871,7 @@ class AmoMedicalPlugin(Star):
                 logger.warning("[amo_med] 找不到终端扣款入口，按未支付处理")
                 paid = False
                 reason = "没连上终端"
+                channel_ok = False
             else:
                 event_id = request_id
                 approved, deny_reason = True, ""
@@ -898,6 +919,7 @@ class AmoMedicalPlugin(Star):
                         paid = False
                         result = {"code": "call_failed"}
                         reason = "扣款出错"
+                        channel_ok = False
                     chain.step("pay", ok=paid, detail=reason,
                                balance=(result or {}).get("balance"), payee="医院")
                     receipt = getattr(companion, "event_receipt", None)
@@ -922,9 +944,11 @@ class AmoMedicalPlugin(Star):
         del self._history[:-200]
 
         if not paid:
-            # 没钱治：病继续，还有可能加重
+            # 没钱治：病继续，还有可能加重。但「连不上终端 / 扣款接口报错」是故障，
+            # 不该当成她没钱再罚一次——故障下一轮还能重试（M015）。
             chain.fail("execute", reason or "未支付", need=self_pay)
-            self.worsen()
+            if channel_ok:
+                self.worsen()
             self._save()
             logger.info("[amo_med] 未支付，%s 继续加重" % info["name"])
             return {"ok": False, "reason": reason or "余额不足", "need": self_pay,
