@@ -381,21 +381,18 @@ class AmoMedicalPlugin(Star):
         marks = self._state.get("health_events")
         if not isinstance(marks, dict):
             marks = {}
+        try:
+            from .event_marks import mark_once
+        except Exception:
+            from event_marks import mark_once  # type: ignore
         changed = False
-        if info.get("sick") and marks.get("sick_day") != today:
-            try:
-                emitter("medical_sick", {"severity": 6})
-            except Exception as exc:
-                logger.debug("[amo_med] 发 medical_sick 失败: %s" % exc)
-            marks["sick_day"] = today
-            changed = True
-        if getattr(self._health, "treated", False) and marks.get("treated_day") != today:
-            try:
-                emitter("medical_treated", {})
-            except Exception as exc:
-                logger.debug("[amo_med] 发 medical_treated 失败: %s" % exc)
-            marks["treated_day"] = today
-            changed = True
+        if info.get("sick"):
+            # 发失败就不记今天，下一次 tick 继续试（M001）
+            changed |= mark_once(marks, "sick_day", today,
+                                 lambda: emitter("medical_sick", {"severity": 6}), logger)
+        if getattr(self._health, "treated", False):
+            changed |= mark_once(marks, "treated_day", today,
+                                 lambda: emitter("medical_treated", {}), logger)
         if changed:
             self._state["health_events"] = marks
             self._save()
@@ -425,21 +422,17 @@ class AmoMedicalPlugin(Star):
             pain = float(info.get("pain") or 3)
         except (TypeError, ValueError):
             pain = 3.0
+        try:
+            from .event_marks import mark_once
+        except Exception:
+            from event_marks import mark_once  # type: ignore
         changed = False
-        if day == 1 and marks.get("start_day") != today:
-            try:
-                emitter("period_start", {"severity": pain})
-            except Exception as exc:
-                logger.debug("[amo_med] 发 period_start 失败: %s" % exc)
-            marks["start_day"] = today
-            changed = True
-        elif day == bleed + 1 and marks.get("end_day") != today:
-            try:
-                emitter("period_end", {})
-            except Exception as exc:
-                logger.debug("[amo_med] 发 period_end 失败: %s" % exc)
-            marks["end_day"] = today
-            changed = True
+        if day == 1:
+            changed |= mark_once(marks, "start_day", today,
+                                 lambda: emitter("period_start", {"severity": pain}), logger)
+        elif day == bleed + 1:
+            changed |= mark_once(marks, "end_day", today,
+                                 lambda: emitter("period_end", {}), logger)
         if changed:
             self._state["period_events"] = marks
             self._save()
