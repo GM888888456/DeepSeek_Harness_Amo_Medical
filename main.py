@@ -1070,6 +1070,34 @@ class AmoMedicalPlugin(Star):
                 pass
         return {"code": 1, "message": message}
 
+    #: 只接受 POST 的写接口（读接口不套守卫）
+    WRITE_PATHS = frozenset({"/hospital", "/treat", "/fall", "/period", "/endocrine"})
+
+    def _web_guard(self, handler):
+        """写接口前置检查：只收 POST + 拒绝跨站来源。
+
+        医疗这边能改病情、能发起治疗（会请终端扣款），不该被一个外链点开就触发。
+        这不是鉴权（AstrBot 有自己的登录态），只挡 CSRF。
+        """
+        async def wrapper(*args, **kwargs):
+            method, site = "", ""
+            try:
+                if web_request is not None:
+                    method = str(getattr(web_request, "method", "") or "").upper()
+                    headers = getattr(web_request, "headers", None)
+                    if headers is not None:
+                        site = str(headers.get("sec-fetch-site") or "").strip().lower()
+            except Exception:
+                method, site = "", ""
+            if method and method != "POST":
+                logger.warning("[amo_med] 拒绝非 POST 的写操作：%s" % method)
+                return {"code": 403, "message": "写操作只接受 POST"}
+            if site == "cross-site":
+                logger.warning("[amo_med] 拒绝跨站写操作")
+                return {"code": 403, "message": "拒绝跨站请求"}
+            return await handler(*args, **kwargs)
+        return wrapper
+
     def _register_web_apis(self) -> None:
         routes = [
             ("/status", self.api_status, ["GET"]),
@@ -1083,6 +1111,9 @@ class AmoMedicalPlugin(Star):
             ("/endocrine", self.api_endocrine, ["GET", "POST"]),
         ]
         for path, handler, methods in routes:
+            if path in self.WRITE_PATHS:
+                methods = ["POST"]
+                handler = self._web_guard(handler)
             try:
                 self.context.register_web_api("/" + PLUGIN_NAME + path, handler, methods, path)
             except TypeError:
