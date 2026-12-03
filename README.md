@@ -1,4 +1,4 @@
-# 我想永远陪着你-医疗（Astrbot_Amo_Medical）
+# 智慧幻方：医疗（Astrbot_Amo_Medical）
 
 她生病了，要不要治、治不治得起，在这里算。
 

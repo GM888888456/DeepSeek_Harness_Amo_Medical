@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""我想永远陪着你-医疗（Astrbot_Amo_Medical）。
+"""智慧幻方：医疗（Astrbot_Amo_Medical）。
 
 她生病了，要不要治、治不治得起，在这里算。
 
@@ -1073,6 +1073,20 @@ class AmoMedicalPlugin(Star):
     #: 只接受 POST 的写接口（读接口不套守卫）
     WRITE_PATHS = frozenset({"/hospital", "/treat", "/fall", "/period", "/endocrine"})
 
+    @staticmethod
+    def _guard_has_action() -> bool:
+        """这次请求是不是带写动作（action 参数）。
+
+        面板的读请求是裸 GET，写请求才带 action；_web_guard 据此决定放不放行。
+        """
+        try:
+            q = getattr(web_request, "query", None)
+            if q:
+                return bool(str(dict(q).get("action") or "").strip())
+        except Exception:
+            pass
+        return False
+
     def _web_guard(self, handler):
         """写接口前置检查：只收 POST + 拒绝跨站来源。
 
@@ -1090,6 +1104,10 @@ class AmoMedicalPlugin(Star):
             except Exception:
                 method, site = "", ""
             if method and method != "POST":
+                # Amo（2026-12-03）：GET 只读必须放行——面板读数据用的就是 GET，
+                # 之前一刀切「只收 POST」，结果 amo_med 页面全是空的。带 action 的 GET 仍然拒绝。
+                if not self._guard_has_action():
+                    return await handler(*args, **kwargs)
                 logger.warning("[amo_med] 拒绝非 POST 的写操作：%s" % method)
                 return {"code": 403, "message": "写操作只接受 POST"}
             if site == "cross-site":
@@ -1112,7 +1130,9 @@ class AmoMedicalPlugin(Star):
         ]
         for path, handler, methods in routes:
             if path in self.WRITE_PATHS:
-                methods = ["POST"]
+                # 读写混用（声明了 GET）的接口保留 GET；守卫里只拦写动作
+                if "GET" not in methods:
+                    methods = ["POST"]
                 handler = self._web_guard(handler)
             try:
                 self.context.register_web_api("/" + PLUGIN_NAME + path, handler, methods, path)
